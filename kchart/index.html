@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Locked</title>
+<style>
+html,body{margin:0;height:100%;background:#07040f;color:#f3e9ff;
+ font:500 15px/1.5 ui-monospace,Menlo,monospace;display:grid;place-items:center}
+.b{width:min(92vw,340px);text-align:center}
+h1{font-size:15px;letter-spacing:.22em;color:#ff6ad5;margin:0 0 18px;font-weight:700}
+input{width:100%;background:rgba(0,0,0,.5);border:1px solid rgba(190,120,255,.4);
+ color:#f3e9ff;border-radius:3px;padding:12px;font:600 17px ui-monospace,Menlo,monospace;text-align:center}
+button{width:100%;margin-top:10px;padding:12px;border-radius:3px;border:1px solid #4dff9e;
+ background:rgba(77,255,158,.14);color:#4dff9e;font:700 15px ui-monospace,Menlo,monospace;cursor:pointer}
+#m{margin-top:12px;font-size:12px;color:#ff5d8f;min-height:18px}
+</style></head><body>
+<div class="b">
+<h1>SAFE // LOCKED</h1>
+<input id="p" type="password" autocomplete="current-password" placeholder="password" autofocus>
+<button id="go">UNLOCK</button>
+<div id="m"></div>
+</div>
+<script>
+/* EVERYTHING HERE IS SCOPED. document.open() does NOT clear the global scope,
+   so any global this loader declares survives into the decrypted page. A bare
+   a bare var D for the ciphertext collided with the portfolio page's own const D
+   and killed its entire script with "Identifier 'D' has already been declared"
+   — the page unlocked but every panel below the fold rendered empty. */
+(function(){
+var S="FAtWlhD5/MqQ2ZIKO+ZQNg==",IV="AfxY84uSYN9idSy5",D="qn3pziKFTnddE+dAfYxs/M/Hu9nrX5eDrLAd2CvtJk3ubf2iKrGVJu6NBSRTP+QhpMQZaSKGpznuQwJymtKWU0ZpbOApp107FlcFnr1IpG09HYcLFtZ7CVoADJhKGn/rwwGxG5xQrWzVqI02qN/Ps+6haE0mvtX3qIgQVscXP+EKqhFynkfgu4/IETie/O4FonBLgLF+eV5rThUKEluxersIPC6leb2j/PBTBOaS+OvZ0Pwqb+pyUUASNoKF1BJe2FLE+o/sP/+tlXp6O3hll3RnYt3PJsnxqe+SsLGIQOQv/BB+9COrjyHee0ubCs+MCTxE1ogV5EpHR4lifl2mwuiznxhQ8peMwqEyRSeria/QKEGKXA==",IT=250000;
+function b2a(b){return Uint8Array.from(atob(b),function(c){return c.charCodeAt(0)})}
+function show(t){document.getElementById("m").textContent=t}
+async function keyFrom(pw){
+ var km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),{name:"PBKDF2"},false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt:b2a(S),iterations:IT,hash:"SHA-256"},
+   km,{name:"AES-GCM",length:256},true,["decrypt"]);
+}
+async function openWith(key){
+ var pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b2a(IV)},key,b2a(D));
+ var html=new TextDecoder().decode(pt);
+ // full re-parse so inline scripts actually run
+ document.open(); document.write(html); document.close();
+}
+async function tryPw(pw,remember){
+ show("unlocking\u2026");
+ try{
+  var key=await keyFrom(pw);
+  await openWith(key);
+  /* localStorage, NOT sessionStorage. iOS Safari wipes sessionStorage whenever
+     it reclaims memory from a backgrounded tab, which on a phone is constantly
+     — he was re-entering the password every single time he reopened the tab.
+     localStorage survives that, and survives a reboot.
+     The tradeoff, stated: the password now persists on the device. That is
+     acceptable here because the device is his and already passcode-locked, the
+     pages are read-only dashboards, and the two that can move money (/caps,
+     /withdraw) require a MetaMask signature this password cannot provide.
+     Both stores are written so an older cached page that still reads
+     sessionStorage keeps working. */
+  if(remember){
+   try{localStorage.setItem("sk",pw)}catch(e){}
+   try{sessionStorage.setItem("sk",pw)}catch(e){}
+  }
+ }catch(e){
+   /* A STORED PASSWORD THAT NO LONGER WORKS MUST CLEAR ITSELF. Now that the
+      value persists across sessions, a rotated gate password would otherwise
+      auto-submit a stale one forever and he could never reach the prompt. */
+   try{localStorage.removeItem("sk")}catch(_){}
+   try{sessionStorage.removeItem("sk")}catch(_){}
+   show("wrong password"); document.getElementById("p").value="";
+  }
+}
+document.getElementById("go").onclick=function(){tryPw(document.getElementById("p").value,true)};
+document.getElementById("p").addEventListener("keydown",function(e){if(e.key==="Enter")tryPw(e.target.value,true)});
+// already unlocked this session? go straight in
+(function(){var pw=null;
+ try{pw=localStorage.getItem("sk")}catch(e){}
+ if(!pw) try{pw=sessionStorage.getItem("sk")}catch(e){}   // pre-2026-11-26 pages
+ if(pw) tryPw(pw,false);})();
+})();
+</script></body></html>
